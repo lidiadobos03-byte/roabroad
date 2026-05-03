@@ -1,7 +1,6 @@
 import argparse
 import json
 from pathlib import Path
-import unicodedata
 
 try:
     import tkinter as tk
@@ -10,6 +9,8 @@ except Exception:
     tk = None
     scrolledtext = None
 
+from retrieval import build_retriever, normalize_text
+
 
 BASE_DIR = Path(__file__).resolve().parent
 KNOWLEDGE_BASE_PATH = BASE_DIR / "knowledge_base.json"
@@ -17,11 +18,6 @@ EXIT_COMMANDS = {"exit", "iesire", "quit"}
 HELP_COMMANDS = {"help", "ajutor"}
 TOPIC_COMMANDS = {"topics", "subiecte"}
 FREE_QUESTION_COMMANDS = {"intrebare", "question"}
-
-
-def normalize_text(text: str) -> str:
-    normalized = unicodedata.normalize("NFD", text.lower())
-    return "".join(char for char in normalized if unicodedata.category(char) != "Mn")
 
 
 def load_knowledge_base() -> dict:
@@ -65,62 +61,53 @@ def get_faq_by_choice(choice: str, knowledge_base: dict) -> dict | None:
     return None
 
 
-def find_best_match(question: str, knowledge_base: dict) -> dict | None:
-    normalized_question = normalize_text(question)
-    best_match = None
-    best_score = 0
+def format_answer(question: str, retriever) -> str:
+    result = retriever.find_answer(question)
 
-    for item in knowledge_base.get("faqs", []):
-        keywords = item.get("keywords", [])
-        score = sum(1 for keyword in keywords if normalize_text(keyword) in normalized_question)
+    if not result.matched_title:
+        return result.answer
 
-        if score > best_score:
-            best_score = score
-            best_match = item
-
-    return best_match
-
-
-def find_answer(question: str, knowledge_base: dict) -> tuple[str, str | None]:
-    best_match = find_best_match(question, knowledge_base)
-
-    if best_match:
-        return best_match["answer"], best_match.get("title")
+    method_labels = {
+        "semantic": "semantic search",
+        "keyword": "keyword matching",
+    }
+    method_label = method_labels.get(result.method, result.method)
 
     return (
-        knowledge_base.get(
-            "fallback_answer",
-            "Inca invat raspunsuri noi. Incearca o intrebare mai clara sau scrie `topics`.",
-        ),
-        None,
+        f"{result.answer}\n\n"
+        f"Subiect identificat: {result.matched_title}\n"
+        f"Metoda de cautare: {method_label}"
     )
 
 
-def build_help_text(knowledge_base: dict) -> str:
+def build_help_text(knowledge_base: dict, retriever) -> str:
     return (
         "Poti folosi aplicatia in trei moduri:\n"
         "1. Alegi un subiect rapid din lista disponibila.\n"
         "2. Scrii o intrebare direct in aplicatie.\n"
         "3. Tastezi `topics`, `help` sau `exit`.\n\n"
+        f"Motor activ: {retriever.status_badge.lower()}.\n"
         f"{list_topics(knowledge_base)}"
     )
 
 
-def build_welcome_message(knowledge_base: dict) -> str:
+def build_welcome_message(knowledge_base: dict, retriever) -> str:
     spotlight = [item.get("title") for item in knowledge_base.get("faqs", [])[:3] if item.get("title")]
     spotlight_text = ", ".join(spotlight) if spotlight else "viza, sponsorship, taxe"
 
     return (
         f"{knowledge_base.get('welcome_message', 'Te ajut cu intrebari despre munca in UK.')}\n\n"
         "Scrie o intrebare naturala sau foloseste subiectele rapide din stanga.\n"
-        f"Incepe cu: {spotlight_text}."
+        f"Incepe cu: {spotlight_text}.\n"
+        f"Motor activ: {retriever.status_badge}."
     )
 
 
 if tk is not None:
     class RoAbroadApp:
-        def __init__(self, knowledge_base: dict) -> None:
+        def __init__(self, knowledge_base: dict, retriever) -> None:
             self.knowledge_base = knowledge_base
+            self.retriever = retriever
             self.root = tk.Tk()
             self.root.title("RoAbroad Assistant")
             self.root.geometry("1180x760")
@@ -203,6 +190,7 @@ if tk is not None:
             badges.pack(side="right")
 
             self._badge(badges, hero_meta)
+            self._badge(badges, self.retriever.status_badge)
             self._badge(badges, "Ruleaza local")
             self._badge(badges, "Fara costuri")
 
@@ -479,7 +467,11 @@ if tk is not None:
             ).pack(side="left", padx=(10, 0))
 
         def _show_welcome_state(self) -> None:
-            self._append_message("Asistent", build_welcome_message(self.knowledge_base), is_user=False)
+            self._append_message(
+                "Asistent",
+                build_welcome_message(self.knowledge_base, self.retriever),
+                is_user=False,
+            )
 
         def _reset_chat(self) -> None:
             if self.chat is None:
@@ -529,7 +521,11 @@ if tk is not None:
                 return
 
             if normalized_input in HELP_COMMANDS:
-                self._append_message("Asistent", build_help_text(self.knowledge_base), is_user=False)
+                self._append_message(
+                    "Asistent",
+                    build_help_text(self.knowledge_base, self.retriever),
+                    is_user=False,
+                )
                 return
 
             if normalized_input in TOPIC_COMMANDS:
@@ -549,19 +545,16 @@ if tk is not None:
                 self._append_message("Asistent", selected_faq["answer"], is_user=False)
                 return
 
-            answer, matched_title = find_answer(user_input, self.knowledge_base)
-            if matched_title:
-                answer = f"{answer}\n\nSubiect identificat: {matched_title}"
-
-            self._append_message("Asistent", answer, is_user=False)
+            self._append_message("Asistent", format_answer(user_input, self.retriever), is_user=False)
 
 
-def run_cli(knowledge_base: dict) -> None:
+def run_cli(knowledge_base: dict, retriever) -> None:
     free_question_option = str(len(knowledge_base.get("faqs", [])) + 1)
 
     print(knowledge_base.get("intro", "RoAbroad Assistant"))
     print("\nBun venit la RoAbroad Assistant!")
     print(knowledge_base.get("welcome_message", "Te ajut cu intrebari despre munca in UK."))
+    print(f"Motor activ: {retriever.status_badge}")
     print("Alege un numar din meniu sau scrie direct o intrebare.")
     print("Scrie `help` pentru ajutor sau `exit` ca sa inchizi programul.")
 
@@ -579,7 +572,7 @@ def run_cli(knowledge_base: dict) -> None:
             break
 
         if normalized_input in HELP_COMMANDS:
-            print(build_help_text(knowledge_base))
+            print(build_help_text(knowledge_base, retriever))
             continue
 
         if normalized_input in TOPIC_COMMANDS:
@@ -604,25 +597,25 @@ def run_cli(knowledge_base: dict) -> None:
                 break
 
             print("\nCaut raspunsul pentru tine...")
-            print(find_answer(question, knowledge_base)[0])
+            print(format_answer(question, retriever))
             continue
 
         print("\nCaut raspunsul pentru tine...")
-        print(find_answer(user_input, knowledge_base)[0])
+        print(format_answer(user_input, retriever))
 
 
-def run_gui(knowledge_base: dict) -> None:
+def run_gui(knowledge_base: dict, retriever) -> None:
     if tk is None or scrolledtext is None:
         print("Interfata grafica nu este disponibila in acest mediu. Pornesc varianta din terminal.\n")
-        run_cli(knowledge_base)
+        run_cli(knowledge_base, retriever)
         return
 
     try:
-        app = RoAbroadApp(knowledge_base)
+        app = RoAbroadApp(knowledge_base, retriever)
         app.run()
     except tk.TclError:
         print("Nu am putut porni interfata grafica. Pornesc varianta din terminal.\n")
-        run_cli(knowledge_base)
+        run_cli(knowledge_base, retriever)
 
 
 def parse_args() -> argparse.Namespace:
@@ -632,18 +625,25 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="porneste varianta clasica din terminal",
     )
+    parser.add_argument(
+        "--retrieval-mode",
+        choices=("auto", "semantic", "keyword"),
+        default="auto",
+        help="alege strategia de cautare folosita pentru raspunsuri",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     knowledge_base = load_knowledge_base()
+    retriever = build_retriever(knowledge_base, mode=args.retrieval_mode)
 
     if args.cli:
-        run_cli(knowledge_base)
+        run_cli(knowledge_base, retriever)
         return
 
-    run_gui(knowledge_base)
+    run_gui(knowledge_base, retriever)
 
 
 if __name__ == "__main__":
