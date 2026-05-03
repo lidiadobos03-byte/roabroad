@@ -1,0 +1,51 @@
+{
+  "intro": "RoAbroad Assistant v1.0\nby Lidia Dobos",
+  "welcome_message": "Te ajut cu intrebari despre munca in UK, complet local si fara costuri.",
+  "topics": [
+    "vize si drept de munca",
+    "sponsorship",
+    "national insurance",
+    "taxe si salariu",
+    "cv si angajare",
+    "salariu minim",
+    "cazare"
+  ],
+  "fallback_answer": "Inca invat raspunsuri mai detaliate. Incearca sa intrebi despre viza, sponsorship, National Insurance, salariu, CV sau chirie. Poti scrie si `topics` ca sa vezi subiectele disponibile.",
+  "faqs": [
+    {
+      "title": "Vize si drept de munca",
+      "keywords": ["viza", "visa", "permis", "drept de munca", "work permit"],
+      "answer": "Pentru a lucra legal in UK ai nevoie, de regula, de un drept valid de munca. In multe cazuri asta inseamna o viza potrivita, cum ar fi Skilled Worker Visa."
+    },
+    {
+      "title": "Sponsorship",
+      "keywords": ["skilled worker", "sponsor", "sponsorizare", "sponsorship"],
+      "answer": "Pentru Skilled Worker Visa ai nevoie de obicei de o oferta de munca de la un angajator autorizat sa ofere sponsorship in UK."
+    },
+    {
+      "title": "National Insurance",
+      "keywords": ["ni", "nino", "national insurance"],
+      "answer": "National Insurance Number este folosit pentru taxe si contributii. Multi angajatori il cer, iar in unele situatii il poti obtine dupa ce ajungi in UK."
+    },
+    {
+      "title": "Taxe si salariu",
+      "keywords": ["taxe", "tax", "impozit", "salary", "salariu"],
+      "answer": "Daca lucrezi in UK, salariul tau poate include retineri pentru Income Tax si National Insurance. Suma exacta depinde de venit si de tipul contractului."
+    },
+    {
+      "title": "CV si angajare",
+      "keywords": ["cv", "resume", "job", "angajare", "interviu"],
+      "answer": "Pentru angajare in UK ajuta un CV clar, in engleza, adaptat postului. E bine sa evidentiezi experienta relevanta, certificari si nivelul de limba engleza."
+    },
+    {
+      "title": "Salariu minim",
+      "keywords": ["minimum wage", "salariu minim", "plata minima"],
+      "answer": "Salariul minim in UK depinde de varsta si uneori de statutul profesional. Verifica intotdeauna rata oficiala actualizata inainte sa accepti un job."
+    },
+    {
+      "title": "Cazare",
+      "keywords": ["cazare", "chirie", "rent", "accommodation"],
+      "answer": "Cand te muti in UK pentru munca, planifica din timp chiria, depozitul si transportul pana la locul de munca. Costurile pot varia mult in functie de oras."
+    }
+  ]
+}
